@@ -48,10 +48,10 @@ def replace_qr(source_img_path, new_qr_path, output_path):
 
     # 5. Inpaint (Heal) the background
     kernel = np.ones((5, 5), np.uint8) 
-    mask_dilated = cv2.dilate(mask, kernel, iterations=2)
+    mask_dilated = cv2.dilate(mask, kernel, iterations=3)
     
     # Remove the old QR and fill it with background texture
-    img_inpainted = cv2.inpaint(img, mask_dilated, 5, cv2.INPAINT_TELEA)
+    img_inpainted = cv2.inpaint(img, mask_dilated, 7, cv2.INPAINT_TELEA)
 
     # 6. Prepare the New QR for Overlay
     qr_h, qr_w = new_qr.shape[:2]
