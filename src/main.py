@@ -3,10 +3,10 @@ import numpy as np
 import os
 
 def replace_qr(source_img_path, new_qr_path, output_path):
-    # 1. Read source image normally
+    # Read source image normally
     img = cv2.imread(source_img_path)
     
-    # 2. Read new QR with UNCHANGED flag to preserve Alpha Channel (Transparency)
+    # Read new QR with UNCHANGED flag to preserve Alpha Channel (Transparency)
     new_qr = cv2.imread(new_qr_path, cv2.IMREAD_UNCHANGED)
     
     if img is None or new_qr is None:
@@ -16,7 +16,7 @@ def replace_qr(source_img_path, new_qr_path, output_path):
     # Convert to grayscale for detection
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
-    # 3. Detect Old QR Code
+    # Detect Old QR Code
     detector = cv2.QRCodeDetector()
     points = None
     
@@ -42,18 +42,18 @@ def replace_qr(source_img_path, new_qr_path, output_path):
     dst_points = points[0] 
     img_h, img_w, _ = img.shape
 
-    # 4. Create Mask for Inpainting (The "Hole")
+    # Create Mask for Inpainting (The "Hole")
     mask = np.zeros((img_h, img_w), dtype=np.uint8)
     cv2.fillConvexPoly(mask, dst_points.astype(np.int32), 255)
 
-    # 5. Inpaint (Heal) the background
+    # Inpaint (Heal) the background
     kernel = np.ones((5, 5), np.uint8) 
     mask_dilated = cv2.dilate(mask, kernel, iterations=3)
     
     # Remove the old QR and fill it with background texture
     img_inpainted = cv2.inpaint(img, mask_dilated, 7, cv2.INPAINT_TELEA)
 
-    # 6. Prepare the New QR for Overlay
+    # Prepare the New QR for Overlay
     qr_h, qr_w = new_qr.shape[:2]
     
     # Handle Transparency (Alpha Channel)
@@ -66,7 +66,6 @@ def replace_qr(source_img_path, new_qr_path, output_path):
         qr_img = new_qr
         qr_alpha = np.ones((qr_h, qr_w), dtype=np.uint8) * 255
 
-    # --- NEW: Dynamic Contrast Check ---
     # Analyze the brightness of the background area where the QR will go
     gray_background = cv2.cvtColor(img_inpainted, cv2.COLOR_BGR2GRAY)
     mean_brightness = cv2.mean(gray_background, mask=mask)[0]
@@ -77,18 +76,16 @@ def replace_qr(source_img_path, new_qr_path, output_path):
     if mean_brightness < 100:
         print("Dark background detected. Inverting new QR code for visibility.")
         qr_img = cv2.bitwise_not(qr_img)
-    # -----------------------------------
-
-    # 7. Warp both the QR Image and the Alpha Channel
+  
+    # Warp both the QR Image and the Alpha Channel
     src_points = np.array([[0, 0], [qr_w, 0], [qr_w, qr_h], [0, qr_h]], dtype=np.float32)
     matrix = cv2.getPerspectiveTransform(src_points, dst_points)
     
     warped_qr = cv2.warpPerspective(qr_img, matrix, (img_w, img_h))
     warped_alpha = cv2.warpPerspective(qr_alpha, matrix, (img_w, img_h))
 
-    # 8. Alpha Blending (The "Sticker" Logic)
-    # Normalize alpha to 0.0 - 1.0 range
-    alpha = warped_alpha.astype(float) / 255.0
+    # Alpha Blending (The "Sticker" Logic)
+    alpha = warped_alpha.astype(float) / 255.0 # Normalize alpha to 0.0 - 1.0 range
     alpha = cv2.merge([alpha, alpha, alpha]) # Make it 3 channels
 
     foreground = warped_qr.astype(float)
@@ -97,7 +94,6 @@ def replace_qr(source_img_path, new_qr_path, output_path):
     # Perform the blend
     final_result = cv2.multiply(alpha, foreground) + cv2.multiply(1.0 - alpha, background)
     
-    # 9. Save output
     cv2.imwrite(output_path, final_result.astype(np.uint8))
     print(f"Success! Saved to {output_path}")
 
